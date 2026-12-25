@@ -1,0 +1,71 @@
+name: Build Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux-appimage:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install deps
+        run: |
+          pip install pyinstaller requests
+          sudo apt-get update
+          sudo apt-get install -y libfuse2
+      - name: Build binary
+        run: |
+          pyinstaller --noconfirm IT-TEAM-AI.spec
+          mkdir -p AppDir/usr/bin
+          cp dist/IT-TEAM-AI AppDir/usr/bin/
+          cat > AppDir/IT-TEAM-AI.desktop << 'EOF'
+          [Desktop Entry]
+          Name=IT TEAM AI
+          Exec=IT-TEAM-AI
+          Icon=IT-TEAM-AI
+          Type=Application
+          Categories=Education;
+          EOF
+          cat > AppDir/AppRun << 'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/IT-TEAM-AI" "$@"
+          EOF
+          chmod +x AppDir/AppRun
+          cat > AppDir/IT-TEAM-AI.svg << 'EOF'
+          <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" rx="48" fill="#0f172a"/><text x="128" y="150" font-size="96" text-anchor="middle" fill="#38bdf8" font-family="Arial">AI</text></svg>
+          EOF
+          wget -O appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x appimagetool
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir IT-TEAM-AI-x86_64.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-appimage
+          path: IT-TEAM-AI-x86_64.AppImage
+
+  windows-exe:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install "pyinstaller==5.13.2" requests
+      - name: Build EXE (Win7-11)
+        run: |
+          pyinstaller --noconfirm IT-TEAM-AI.spec
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: dist/IT-TEAM-AI.exe

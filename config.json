@@ -1,0 +1,41 @@
+{
+  "ai": {
+    "provider": "api",
+    "model_path": "models/qwen2.5-1.5b-instruct-q4.gguf",
+    "api_url": "http://localhost:11434/api/chat",
+    "api_key": "",
+    "max_tokens": 400,
+    "temperature": 0.2,
+    "tiny_model_path": "models/tiny-yoldas.pt",
+    "model": "itteam-q4",
+    "num_ctx": 512
+  },
+  "modes": {
+    "child": {
+      "name": "Ödev Arkadaşı",
+      "voice": true,
+      "strict_safety": true,
+      "max_answer_words": 150
+    },
+    "elder": {
+      "name": "Yalnızlık Dostu",
+      "voice": true,
+      "strict_safety": false,
+      "max_answer_words": 300
+    }
+  },
+  "app": {
+    "title": "IT TEAM AI",
+    "width": 1150,
+    "height": 720
+  },
+  "email": {
+    "backend": "smtp",
+    "host": "smtp.gmail.com",
+    "port": 587,
+    "user": "utknylmz06@gmail.com",
+    "password": "rnym pnoy mwwk lsqe",
+    "use_tls": true,
+    "parent_email": ""
+  }
+}

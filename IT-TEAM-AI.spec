@@ -1,29 +1,24 @@
 # -*- mode: python ; coding: utf-8 -*-
-import sys, os
-from PyInstaller.utils.hooks import collect_submodules
-
-# Proje kökünü sys.path'e ekle (yerel ui/core paketleri için)
-project_root = os.path.abspath(os.path.dirname(SPEC)) if 'SPEC' in globals() else os.path.abspath(".")
-sys.path.insert(0, project_root)
-
-# ui ve core paketlerinin tüm alt modüllerini topla
-hidden_imports = collect_submodules("ui") + collect_submodules("core")
 
 a = Analysis(
     ['main.py'],
-    pathex=[project_root],
+    pathex=['.'],
     binaries=[],
-    datas=[('config.json', '.')],
-    hiddenimports=hidden_imports,
-    hookspath=[],
-    runtime_hooks=[],
-    excludes=[
-        'torch', 'tensorflow', 'numpy', 'cv2', 'PIL', 'pytesseract',
-        'speech_recognition', 'pyttsx3', 'llama_cpp', 'transformers',
-        'datasets', 'sentence_transformers', 'chromadb'
+    datas=[
+        ('ui', 'ui'),
     ],
+    hiddenimports=[
+        'ui',
+        'ui.app',
+        'ui.chat_tab',
+    ],
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=[],
     noarchive=False,
 )
+
 pyz = PYZ(a.pure)
 
 exe = EXE(
@@ -37,6 +32,8 @@ exe = EXE(
     bootloader_ignore_signals=False,
     strip=False,
     upx=True,
+    upx_exclude=[],
+    runtime_tmpdir=None,
     console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,

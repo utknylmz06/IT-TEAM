@@ -4,7 +4,7 @@ a = Analysis(
     ['main.py'],
     pathex=['.'],
     binaries=[],
-    datas=[
+    datas=[('config.json', '.'), 
         ('ui', 'ui'),
     ],
     hiddenimports=[

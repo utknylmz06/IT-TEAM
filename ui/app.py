@@ -1,5 +1,6 @@
-"""IT TEAM AI - Ana pencere (giris + sadece Sohbet + cikis)"""
 from __future__ import annotations
+from ui.icon_util import set_app_icon
+"""IT TEAM AI - Ana pencere (giris + sadece Sohbet + cikis)"""
 import tkinter as tk
 from tkinter import messagebox
 from core.engine import YoldasEngine
@@ -13,6 +14,7 @@ from ui.animate import fade_in, AccentBar
 class YoldasApp(tk.Tk):
     def __init__(self, cfg):
         super().__init__()
+        set_app_icon(self)
         self.cfg = cfg
         self.title(cfg["app"]["title"])
         self.geometry(str(cfg["app"]["width"]) + "x" + str(cfg["app"]["height"]))

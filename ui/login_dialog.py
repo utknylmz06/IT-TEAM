@@ -1,5 +1,6 @@
-"""Giris ekrani"""
 from __future__ import annotations
+from ui.icon_util import set_app_icon
+"""Giris ekrani"""
 import tkinter as tk
 from tkinter import messagebox
 from core import auth
@@ -10,6 +11,7 @@ BG, PANEL, ACCENT = "#0f172a", "#1e293b", "#38bdf8"
 class LoginDialog(tk.Toplevel):
     def __init__(self, parent):
         super().__init__(parent)
+        set_app_icon(self)
         self.result = None
         self.title("IT TEAM AI - Giris")
         self.geometry("420x480")

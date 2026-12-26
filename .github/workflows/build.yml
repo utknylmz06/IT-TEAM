@@ -98,25 +98,3 @@ jobs:
         with:
           name: windows-exe
           path: dist/IT-TEAM-AI.exe
-
-  macos-app:
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: pip install pyinstaller requests
-      - run: pyinstaller --noconfirm --windowed --name IT-TEAM-AI --add-data "config.json:." --add-data "ui:ui" --hidden-import ui.chat_tab main.py
-      - name: Smoke test
-        run: |
-          ./dist/IT-TEAM-AI.app/Contents/MacOS/IT-TEAM-AI &
-          pid=$!
-          sleep 20
-          kill -0 $pid
-          kill $pid
-      - run: ditto -c -k --keepParent dist/IT-TEAM-AI.app IT-TEAM-AI-macos.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: macos-app
-          path: IT-TEAM-AI-macos.zip

@@ -1,0 +1,30 @@
+name: macOS Build
+on: [push, workflow_dispatch]
+jobs:
+  macos:
+    runs-on: macos-15
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "10.15"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install python.org Python
+        run: |
+          curl -fLO https://www.python.org/ftp/python/3.11.9/python-3.11.9-macos11.pkg
+          sudo installer -pkg python-3.11.9-macos11.pkg -target /
+      - name: Build universal app
+        run: |
+          /Library/Frameworks/Python.framework/Versions/3.11/bin/python3 -m venv venv
+          venv/bin/pip install --no-binary charset-normalizer pyinstaller requests
+          venv/bin/pyinstaller --noconfirm --windowed --target-arch universal2 --name IT-TEAM-AI --add-data "config.json:." --add-data "ui:ui" --hidden-import ui.chat_tab main.py
+      - name: Smoke test (Intel)
+        run: |
+          arch -x86_64 ./dist/IT-TEAM-AI.app/Contents/MacOS/IT-TEAM-AI &
+          pid=$!
+          sleep 30
+          kill -0 $pid
+          kill $pid
+      - run: ditto -c -k --keepParent dist/IT-TEAM-AI.app IT-TEAM-AI-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: IT-TEAM-AI-macos.zip

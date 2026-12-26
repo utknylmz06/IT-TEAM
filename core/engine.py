@@ -10,6 +10,7 @@ from .injection_guard import (detect_injection, detect_prompt_leak,
     INJECTION_RESPONSE, sanitize_user_input, sanitize_model_output)
 from .response_fixer import fix_response
 from .adult_guard import is_adult, ADULT_REPLY
+from .hint import make_hint
 
 
 class YoldasEngine:
@@ -126,6 +127,18 @@ class YoldasEngine:
             stream, on_token = False, None
             if is_adult(user_text):
                 return ADULT_REPLY
+        if self.mode == "child":
+            guess = user_text.strip().rstrip(".!?")
+            expected = getattr(self, "_expected", None)
+            if expected is not None and guess.lstrip("-").isdigit():
+                if int(guess) == expected:
+                    self._expected = None
+                    return "Aferin, doğru buldun! 🎉"
+                return "Az kaldı! İpucundaki adımları bir daha dene. 💪"
+            found = make_hint(user_text)
+            if found:
+                self._expected = found[1]
+                return found[0]
         if detect_injection(user_text):
             return INJECTION_RESPONSE
         user_text = sanitize_user_input(user_text)

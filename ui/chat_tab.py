@@ -1,279 +1,236 @@
-"""IT TEAM AI - Sohbet sekmesi (streaming + sade + basma animasyonu)"""
+"""IT TEAM AI - Sohbet (balonlar, gece/gunduz)"""
 from __future__ import annotations
 import threading
 import tkinter as tk
-from tkinter import ttk, messagebox
-
+from pathlib import Path
+from tkinter import ttk, messagebox, simpledialog
 from core.conversations import ConversationStore
 
-BG = "#0f172a"
-PANEL = "#111827"
-SIDEBAR = "#0b1220"
-BORDER = "#1f2937"
-TEXT = "#e5e7eb"
-MUTED = "#94a3b8"
-ACCENT = "#38bdf8"
-USER_BG = "#1e40af"
-AI_BG = "#1e293b"
+THEMES = {
+    "gece": dict(bg="#0f172a", side="#0b1220", panel="#1e293b", text="#e5e7eb",
+                 muted="#94a3b8", accent="#38bdf8", user="#2563eb", ai="#1e293b"),
+    "gunduz": dict(bg="#f8fafc", side="#e2e8f0", panel="#ffffff", text="#0f172a",
+                   muted="#64748b", accent="#0284c7", user="#0284c7", ai="#e2e8f0"),
+}
+THEME_FILE = Path.home() / ".itteam" / "theme.txt"
+FONT = ("Segoe UI", 11)
+
+
+class Bubble(tk.Canvas):
+    def __init__(self, parent, text, color, fg, bg, wrap, user):
+        super().__init__(parent, bg=bg, highlightthickness=0)
+        self.color, self.fg, self.wrap, self.user = color, fg, wrap, user
+        self.set_text(text)
+
+    def set_text(self, text):
+        self.delete("all")
+        t = self.create_text(24, 14, text=text, anchor="nw", width=self.wrap,
+                             font=FONT, fill=self.fg)
+        _, _, x2, y2 = self.bbox(t)
+        l, top, r, b, k = 8, 2, x2 + 16, y2 + 12, 18
+        points = [l+k, top, l+k, top, r-k, top, r-k, top, r, top, r, top+k, r, top+k,
+                  r, b-k, r, b-k, r, b, r-k, b, r-k, b, l+k, b, l+k, b,
+                  l, b, l, b-k, l, b-k, l, top+k, l, top+k, l, top]
+        self.create_polygon(points, smooth=True, fill=self.color)
+        if self.user:
+            self.create_polygon(r-18, b-2, r+7, b+9, r-3, b-16, fill=self.color)
+        else:
+            self.create_polygon(l+18, b-2, l-7, b+9, l+3, b-16, fill=self.color)
+        self.tag_raise(t)
+        self.config(width=r + 8, height=b + 10)
 
 
 class ChatTab(tk.Frame):
     def __init__(self, parent, engine, cfg):
-        super().__init__(parent, bg=BG)
-        self.engine = engine
-        self.cfg = cfg
+        super().__init__(parent)
+        self.engine, self.cfg = engine, cfg
         self.store = ConversationStore(owner=cfg.get("_role", "child"))
         self.mode = tk.StringVar(value="child")
-        self._stream_label = None
-        self._stream_buffer = ""
-        self._stream_active = False
-        self._dots_idx = 0
+        self.busy = False
+        self.pending = None
+        try:
+            self.theme = THEME_FILE.read_text().strip()
+        except OSError:
+            self.theme = "gece"
+        if self.theme not in THEMES:
+            self.theme = "gece"
+        self.engine.set_mode("child")
+        self._draw()
 
-        self._build_ui()
-        self._load_conversation(self.store.active()["id"])
-        self._apply_mode("child", silent=True)
-        self._refresh_list()
+    def _button(self, parent, text, command, bg=None, fg=None):
+        c = self.c
+        b = tk.Label(parent, text=text, bg=bg or c["panel"], fg=fg or c["text"],
+                     font=("Segoe UI", 10, "bold"), padx=12, pady=7, cursor="hand2")
+        b.bind("<Button-1>", lambda e: command())
+        normal = b["bg"]
+        b.bind("<Enter>", lambda e: b.config(bg=c["accent"], fg="white"))
+        b.bind("<Leave>", lambda e: b.config(bg=normal, fg=fg or c["text"]))
+        return b
 
-    def _build_ui(self):
-        container = tk.Frame(self, bg=BG)
-        container.pack(fill="both", expand=True)
+    def _draw(self):
+        for w in self.winfo_children():
+            w.destroy()
+        c = self.c = THEMES[self.theme]
+        self.config(bg=c["bg"])
 
-        # Sidebar
-        self.sidebar = tk.Frame(container, bg=SIDEBAR, width=240)
-        self.sidebar.pack(side="left", fill="y")
-        self.sidebar.pack_propagate(False)
-
-        nb = tk.Button(self.sidebar, text="+ Yeni sohbet", command=self._new_chat,
-                       bg=PANEL, fg=TEXT, font=("Segoe UI", 10, "bold"),
-                       relief="flat", activebackground="#1f2937",
-                       activeforeground=TEXT, cursor="hand2", pady=10)
-        nb.pack(fill="x", padx=10, pady=(14, 8))
-        self._press_fx(nb, PANEL, "#0b1220")
-
-        tk.Label(self.sidebar, text="Gecmis", bg=SIDEBAR, fg=MUTED,
-                 font=("Segoe UI", 9), anchor="w").pack(fill="x", padx=14, pady=(4, 4))
-
-        lw = tk.Frame(self.sidebar, bg=SIDEBAR)
-        lw.pack(fill="both", expand=True, padx=6, pady=4)
-
-        self.chat_list = tk.Listbox(lw, bg=SIDEBAR, fg=TEXT,
-                                     font=("Segoe UI", 10),
-                                     selectbackground="#1f2937",
-                                     selectforeground=ACCENT,
-                                     borderwidth=0, highlightthickness=0,
-                                     activestyle="none", cursor="hand2")
-        self.chat_list.pack(side="left", fill="both", expand=True)
+        side = tk.Frame(self, bg=c["side"], width=240)
+        side.pack(side="left", fill="y")
+        side.pack_propagate(False)
+        self._button(side, "+ Yeni sohbet", self._new_chat).pack(fill="x", padx=10, pady=12)
+        self._button(side, "Sil", self._delete_selected).pack(side="bottom", fill="x", padx=10, pady=10)
+        self.chat_list = tk.Listbox(side, bg=c["side"], fg=c["text"], font=("Segoe UI", 10),
+                                    selectbackground=c["panel"], selectforeground=c["accent"],
+                                    borderwidth=0, highlightthickness=0, activestyle="none")
+        self.chat_list.pack(fill="both", expand=True, padx=8)
         self.chat_list.bind("<<ListboxSelect>>", self._on_select)
-        self.chat_list.bind("<Button-3>", self._on_right_click)
+        self.chat_list.bind("<Button-3>", self._menu)
+        if self.tk.call("tk", "windowingsystem") == "aqua":
+            self.chat_list.bind("<Button-2>", self._menu)
 
-        sb = ttk.Scrollbar(lw, command=self.chat_list.yview)
-        sb.pack(side="right", fill="y")
-        self.chat_list.config(yscrollcommand=sb.set)
-
-        bot = tk.Frame(self.sidebar, bg=SIDEBAR)
-        bot.pack(fill="x", padx=10, pady=10)
-        sil_btn = tk.Button(bot, text="Sil", command=self._delete_chat, bg=SIDEBAR,
-                            fg=MUTED, font=("Segoe UI", 9), relief="flat",
-                            activebackground="#1f2937", cursor="hand2")
-        sil_btn.pack(fill="x")
-        self._press_fx(sil_btn, SIDEBAR, "#1f2937")
-
-        # Sağ taraf
-        right = tk.Frame(container, bg=BG)
+        right = tk.Frame(self, bg=c["bg"])
         right.pack(side="left", fill="both", expand=True)
-
-        top = tk.Frame(right, bg=BG, pady=10)
-        top.pack(fill="x", padx=20)
-        self.title_lbl = tk.Label(top, text="Yeni sohbet", bg=BG, fg=TEXT,
-                                   font=("Segoe UI", 13, "bold"))
+        top = tk.Frame(right, bg=c["bg"])
+        top.pack(fill="x", padx=20, pady=10)
+        self.title_lbl = tk.Label(top, bg=c["bg"], fg=c["text"], font=("Segoe UI", 13, "bold"))
         self.title_lbl.pack(side="left")
+        other = "\u2600 G\u00fcnd\u00fcz" if self.theme == "gece" else "\u263e Gece"
+        self._button(top, other, self._toggle_theme).pack(side="right", padx=(12, 0))
+        for label, value in (("Sohbet", "elder"), ("\u00d6dev", "child")):
+            on = self.mode.get() == value
+            self._button(top, label, lambda v=value: self._set_mode(v),
+                         bg=c["accent"] if on else c["panel"],
+                         fg="white" if on else c["text"]).pack(side="right", padx=2)
 
-        mf = tk.Frame(top, bg=BG)
-        mf.pack(side="right")
-        for lbl, val in [("Odev", "child"), ("Sohbet", "elder")]:
-            tk.Radiobutton(mf, text=lbl, value=val, variable=self.mode,
-                           bg=BG, fg=MUTED, selectcolor=BG,
-                           activebackground=BG, activeforeground=TEXT,
-                           font=("Segoe UI", 9), highlightthickness=0,
-                           borderwidth=0,
-                           command=lambda v=val: self._apply_mode(v)
-                           ).pack(side="left", padx=4)
-
-        mw = tk.Frame(right, bg=BG)
-        mw.pack(fill="both", expand=True, padx=20)
-
-        self.canvas = tk.Canvas(mw, bg=BG, highlightthickness=0)
-        self.canvas.pack(side="left", fill="both", expand=True)
-        sb2 = ttk.Scrollbar(mw, command=self.canvas.yview)
-        sb2.pack(side="right", fill="y")
-        self.canvas.config(yscrollcommand=sb2.set)
-
-        self.msg_frame = tk.Frame(self.canvas, bg=BG)
-        self._win = self.canvas.create_window((0, 0), window=self.msg_frame, anchor="nw")
-        self.msg_frame.bind("<Configure>",
-                            lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
-        self.canvas.bind("<Configure>",
-                         lambda e: self.canvas.itemconfig(self._win, width=e.width))
-        self.canvas.bind_all("<MouseWheel>",
-                             lambda e: self.canvas.yview_scroll(int(-1*(e.delta/120)), "units"))
-        self.canvas.bind_all("<Button-4>", lambda e: self.canvas.yview_scroll(-1, "units"))
-        self.canvas.bind_all("<Button-5>", lambda e: self.canvas.yview_scroll(1, "units"))
-
-        iw = tk.Frame(right, bg=BG)
-        iw.pack(fill="x", padx=20, pady=14)
-
-        box = tk.Frame(iw, bg=PANEL, highlightbackground=BORDER, highlightthickness=1)
-        box.pack(fill="x")
-
-        self.entry = tk.Text(box, height=2, bg=PANEL, fg=TEXT,
-                             font=("Segoe UI", 11), wrap="word",
-                             insertbackground=TEXT, relief="flat",
-                             borderwidth=0, padx=12, pady=10)
+        bottom = tk.Frame(right, bg=c["panel"])
+        bottom.pack(side="bottom", fill="x", padx=20, pady=14)
+        self._button(bottom, "G\u00f6nder", self._send, bg=c["accent"], fg="white").pack(side="right", padx=8)
+        self.entry = tk.Text(bottom, height=2, bg=c["panel"], fg=c["text"], font=FONT,
+                             wrap="word", insertbackground=c["text"], relief="flat",
+                             highlightthickness=0, padx=12, pady=10)
         self.entry.pack(side="left", fill="both", expand=True)
         self.entry.bind("<Return>", self._on_enter)
 
-        btns = tk.Frame(box, bg=PANEL)
-        btns.pack(side="right", padx=6, pady=6)
+        self.canvas = tk.Canvas(right, bg=c["bg"], highlightthickness=0)
+        bar = ttk.Scrollbar(right, command=self.canvas.yview)
+        bar.pack(side="right", fill="y")
+        self.canvas.pack(fill="both", expand=True, padx=(20, 0))
+        self.canvas.config(yscrollcommand=bar.set)
+        self.msgs = tk.Frame(self.canvas, bg=c["bg"])
+        win = self.canvas.create_window((0, 0), window=self.msgs, anchor="nw")
+        self.msgs.bind("<Configure>", lambda e: self.canvas.config(scrollregion=self.canvas.bbox("all")))
+        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfig(win, width=e.width))
+        self.canvas.bind_all("<MouseWheel>", lambda e: self.canvas.yview_scroll(-1 if e.delta > 0 else 1, "units"))
+        self.canvas.bind_all("<Button-4>", lambda e: self.canvas.yview_scroll(-1, "units"))
+        self.canvas.bind_all("<Button-5>", lambda e: self.canvas.yview_scroll(1, "units"))
 
-        self.send_btn = tk.Button(btns, text="Gonder", command=self._send,
-                                   bg=ACCENT, fg="#0f172a",
-                                   font=("Segoe UI", 10, "bold"), relief="flat",
-                                   cursor="hand2", padx=10)
-        self.send_btn.pack(side="left", padx=2)
-        self._press_fx(self.send_btn, ACCENT, "#0ea5e9")
+        self._load(self.store.active()["id"])
+        self._refresh()
 
-    def _press_fx(self, btn, normal_bg, press_bg=None):
-        if press_bg is None:
-            press_bg = "#0b1220"
-        def on_press(e=None):
-            try:
-                btn.config(bg=press_bg, relief="sunken")
-            except Exception:
-                pass
-        def on_release(e=None):
-            try:
-                btn.config(bg=normal_bg, relief="flat")
-            except Exception:
-                pass
-        btn.bind("<ButtonPress-1>", on_press)
-        btn.bind("<ButtonRelease-1>", on_release)
-        btn.bind("<Leave>", on_release)
+    def _toggle_theme(self):
+        if self.busy:
+            return
+        self.theme = "gunduz" if self.theme == "gece" else "gece"
+        THEME_FILE.parent.mkdir(exist_ok=True)
+        THEME_FILE.write_text(self.theme)
+        self._draw()
 
-    # Sidebar
-    def _refresh_list(self):
+    def _set_mode(self, mode):
+        if self.busy or mode == self.mode.get():
+            return
+        self.mode.set(mode)
+        self.engine.set_mode(mode)
+        self._new_chat()
+        self._draw()
+
+    def _bubble(self, role, text):
+        user = role == "user"
+        row = tk.Frame(self.msgs, bg=self.c["bg"])
+        row.pack(fill="x", pady=2)
+        width = self.canvas.winfo_width()
+        wrap = min(560, width - 100) if width > 300 else 560
+        b = Bubble(row, text, self.c["user" if user else "ai"],
+                   "white" if user else self.c["text"], self.c["bg"], wrap, user)
+        b.pack(side="right" if user else "left", padx=8)
+        return b
+
+    def _slide(self, b, step=30):
+        if b.winfo_exists():
+            b.pack_configure(padx=8 + step)
+            if step > 0:
+                self.after(18, self._slide, b, step - 5)
+
+    def _bottom(self):
+        self.update_idletasks()
+        self.canvas.yview_moveto(1.0)
+
+    def _load(self, cid):
+        conv = self.store.get(cid)
+        if not conv or conv.get("owner", "child") != self.store.owner:
+            return
+        self.store.set_active(cid)
+        self.pending = None
+        self.title_lbl.config(text=conv["title"])
+        for w in self.msgs.winfo_children():
+            w.destroy()
+        self.engine.history = []
+        for m in conv["messages"]:
+            self._bubble(m["role"], m["content"])
+            self.engine.history.append({"role": m["role"], "content": m["content"]})
+        if not conv["messages"]:
+            self._bubble("assistant", "Merhaba! Ben IT TEAM AI. Hangi derste yard\u0131m edeyim?"
+                         if self.mode.get() == "child" else "Merhaba, bug\u00fcn nas\u0131ls\u0131n?")
+        self.after(50, self._bottom)
+
+    def _refresh(self):
         self.chat_list.delete(0, "end")
-        self._ids = []
+        self.ids = []
         active = self.store.active()["id"]
-        for c in self.store.list_for(self.store.owner):
-            self._ids.append(c["id"])
-            prefix = "* " if c["id"] == active else "  "
-            self.chat_list.insert("end", prefix + c["title"])
+        for conv in self.store.list_for(self.store.owner):
+            self.ids.append(conv["id"])
+            self.chat_list.insert("end", ("\u2022 " if conv["id"] == active else "  ") + conv["title"])
+
+    def _selected(self):
+        sel = self.chat_list.curselection()
+        return self.ids[sel[0]] if sel else None
 
     def _on_select(self, e):
-        sel = self.chat_list.curselection()
-        if not sel:
-            return
-        cid = self._ids[sel[0]]
-        if cid != self.store.active()["id"]:
-            self._load_conversation(cid)
+        cid = self._selected()
+        if cid and cid != self.store.active()["id"]:
+            self._load(cid)
 
-    def _on_right_click(self, e):
-        sel = self.chat_list.curselection()
-        if not sel:
+    def _menu(self, e):
+        i = self.chat_list.nearest(e.y)
+        if i < 0:
             return
-        cid = self._ids[sel[0]]
-        m = tk.Menu(self, tearoff=0, bg=PANEL, fg=TEXT,
-                    activebackground=ACCENT, activeforeground="#0f172a")
-        m.add_command(label="Yeniden adlandir", command=lambda: self._rename_chat(cid))
-        m.add_command(label="Sil", command=lambda: self._delete_by_id(cid))
+        cid = self.ids[i]
+        m = tk.Menu(self, tearoff=0)
+        m.add_command(label="Yeniden adland\u0131r", command=lambda: self._rename(cid))
+        m.add_command(label="Sil", command=lambda: self._delete(cid))
         m.tk_popup(e.x_root, e.y_root)
 
-    def _rename_chat(self, cid):
-        from tkinter import simpledialog
-        c = self.store.get(cid)
-        if not c:
-            return
-        new = simpledialog.askstring("Adlandir", "Yeni baslik:", initialvalue=c["title"])
+    def _rename(self, cid):
+        conv = self.store.get(cid)
+        new = simpledialog.askstring("Adland\u0131r", "Yeni ba\u015fl\u0131k:", initialvalue=conv["title"])
         if new and new.strip():
             self.store.rename(cid, new.strip()[:50])
-            self._refresh_list()
-            if cid == self.store.active()["id"]:
-                self.title_lbl.config(text=new.strip()[:50])
+            self._load(self.store.active()["id"])
+            self._refresh()
 
     def _new_chat(self):
         self.store.create()
-        self._load_conversation(self.store.active()["id"])
-        self._refresh_list()
+        self._load(self.store.active()["id"])
+        self._refresh()
 
-    def _delete_chat(self):
-        sel = self.chat_list.curselection()
-        if not sel:
-            return
-        self._delete_by_id(self._ids[sel[0]])
+    def _delete_selected(self):
+        if self._selected():
+            self._delete(self._selected())
 
-    def _delete_by_id(self, cid):
-        c = self.store.get(cid)
-        if not c:
-            return
-        if not messagebox.askyesno("Sil", "'" + c["title"] + "' silinsin mi?"):
-            return
-        self.store.delete(cid)
-        self._load_conversation(self.store.active()["id"])
-        self._refresh_list()
-
-    def _load_conversation(self, cid):
-        c = self.store.get(cid)
-        if not c:
-            return
-        if c.get("owner", "child") != self.store.owner:
-            return
-        self.store.set_active(cid)
-        self.engine.history = []
-        self.title_lbl.config(text=c["title"])
-        for w in self.msg_frame.winfo_children():
-            w.destroy()
-        for m in c["messages"]:
-            self._render_bubble(m["role"], m["content"])
-            self.engine.history.append({"role": m["role"], "content": m["content"]})
-        if not c["messages"]:
-            g = ("Merhaba! Ben IT TEAM AI. Odevinde adim adim yardim ederim. Hangi ders?"
-                 if self.mode.get() == "child"
-                 else "Merhaba, ben IT TEAM AI. Bugun nasilsin? Seni dinliyorum.")
-            self._append("assistant", g)
-
-    def _render_bubble(self, role, text):
-        outer = tk.Frame(self.msg_frame, bg=BG)
-        outer.pack(fill="x", pady=6, padx=4)
-        is_user = (role == "user")
-        bub_bg = USER_BG if is_user else AI_BG
-        fg = "#f8fafc" if is_user else TEXT
-        holder = tk.Frame(outer, bg=BG)
-        holder.pack(side="right" if is_user else "left", padx=6)
-        tk.Label(holder, text="Sen" if is_user else "IT TEAM AI",
-                 bg=BG, fg=MUTED, font=("Segoe UI", 8, "bold"),
-                 anchor="e" if is_user else "w").pack(
-                     side="top", anchor="e" if is_user else "w", padx=4)
-        b = tk.Label(holder, text=text, bg=bub_bg, fg=fg,
-                     font=("Segoe UI", 11), wraplength=560,
-                     justify="left", padx=12, pady=8)
-        b.pack(anchor="e" if is_user else "w")
-        return b
-
-    def _append(self, role, text):
-        if not (role == "assistant" and text.startswith("Merhaba")):
-            self.store.add_message(self.store.active()["id"], role, text)
-        self._render_bubble(role, text)
-        self.after(50, lambda: self.canvas.yview_moveto(1.0))
-
-    def _apply_mode(self, mode, silent=False):
-        self.engine.set_mode(mode)
-        if not silent:
-            self.engine.history = []
-            for w in self.msg_frame.winfo_children():
-                w.destroy()
-            g = ("Merhaba! Ben IT TEAM AI. Odevinde adim adim yardim ederim. Hangi ders?"
-                 if mode == "child" else "Merhaba, ben IT TEAM AI. Bugun nasilsin?")
-            self._render_bubble("assistant", g)
+    def _delete(self, cid):
+        conv = self.store.get(cid)
+        if conv and messagebox.askyesno("Sil", "'" + conv["title"] + "' silinsin mi?"):
+            self.store.delete(cid)
+            self._load(self.store.active()["id"])
+            self._refresh()
 
     def _on_enter(self, e):
         if e.state & 0x0001:
@@ -283,60 +240,42 @@ class ChatTab(tk.Frame):
 
     def _send(self):
         text = self.entry.get("1.0", "end").strip()
-        if not text:
+        if not text or self.busy:
             return
         self.entry.delete("1.0", "end")
-        self._append("user", text)
+        cid = self.store.active()["id"]
+        self.store.add_message(cid, "user", text)
+        self._slide(self._bubble("user", text))
+        self.pending = self._bubble("assistant", "\u2022")
+        self.busy = True
+        self.buffer = ""
+        self._dots(1)
+        self._bottom()
+        threading.Thread(target=self._work, args=(text, cid), daemon=True).start()
 
-        self._stream_buffer = ""
-        self._stream_active = True
-        self._stream_label = self._render_bubble("assistant", "…")
-        self._dots_idx = 0
-        self._animate_dots()
-        threading.Thread(target=self._get_reply_stream, args=(text,), daemon=True).start()
+    def _dots(self, n):
+        if self.busy and not self.buffer and self.pending:
+            self.pending.set_text("\u2022 " * (n % 3 + 1))
+            self.after(400, self._dots, n + 1)
 
-    def _animate_dots(self):
-        if not self._stream_active:
-            return
-        if self._stream_buffer == "":
-            frames = ["·", "··", "···", "··"]
-            dots = frames[self._dots_idx % len(frames)]
-            try:
-                self._stream_label.config(text=dots, fg="#64748b")
-            except Exception:
-                return
-            self._dots_idx += 1
-        self.after(420, self._animate_dots)
-
-    def _get_reply_stream(self, text):
-        def on_token(tok):
-            self.after(0, lambda t=tok: self._append_token(t))
+    def _work(self, text, cid):
         try:
-            answer = self.engine.reply(text, stream=True, on_token=on_token)
-            self.after(0, lambda a=answer: self._stream_finalize(a))
+            answer = self.engine.reply(text, stream=True,
+                                       on_token=lambda t: self.after(0, self._token, t))
         except Exception as e:
-            self.after(0, lambda: self._stream_error(str(e)))
+            answer = "Hata: " + str(e)
+        self.after(0, self._finish, answer, cid)
 
-    def _append_token(self, tok):
-        self._stream_buffer += tok
-        try:
-            self._stream_label.config(text=self._stream_buffer)
-            self.canvas.yview_moveto(1.0)
-        except Exception:
-            pass
+    def _token(self, token):
+        self.buffer += token
+        if self.pending:
+            self.pending.set_text(self.buffer)
+            self._bottom()
 
-    def _stream_finalize(self, final_answer):
-        self._stream_active = False
-        try:
-            self._stream_label.config(text=final_answer)
-            self.store.add_message(self.store.active()["id"], "assistant", final_answer)
-            self.canvas.yview_moveto(1.0)
-        except Exception:
-            pass
-
-    def _stream_error(self, msg):
-        self._stream_active = False
-        try:
-            self._stream_label.config(text="Hata: " + msg)
-        except Exception:
-            pass
+    def _finish(self, answer, cid):
+        self.busy = False
+        self.store.add_message(cid, "assistant", answer)
+        if self.pending:
+            self.pending.set_text(answer)
+            self.pending = None
+            self._bottom()

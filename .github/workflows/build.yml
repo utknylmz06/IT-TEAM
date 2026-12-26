@@ -5,52 +5,47 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
   linux-appimage:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
+    container: debian:bookworm
     timeout-minutes: 20
     steps:
+      - name: System deps
+        run: |
+          apt-get update
+          apt-get install -y git ca-certificates wget file binutils fontconfig fonts-dejavu-core python3 python3-venv python3-tk libpython3.11 xvfb xauth
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install pyinstaller requests
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Install deps
+      - name: Build AppImage
         run: |
-          python -m pip install --upgrade pip
-          pip install pyinstaller requests
-          sudo DEBIAN_FRONTEND=noninteractive apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y libfuse2
-      - name: Build binary
-        run: |
-          pyinstaller --noconfirm IT-TEAM-AI.spec
+          /tmp/venv/bin/pyinstaller --noconfirm IT-TEAM-AI.spec
           mkdir -p AppDir/usr/bin
           cp dist/IT-TEAM-AI AppDir/usr/bin/
           cp assets/icon.png AppDir/IT-TEAM-AI.png
           cp assets/icon.png AppDir/.DirIcon
-          cat > AppDir/IT-TEAM-AI.desktop << 'DESK'
-          [Desktop Entry]
-          Name=IT TEAM AI
-          Exec=IT-TEAM-AI
-          Icon=IT-TEAM-AI
-          Type=Application
-          Categories=Education;
-          DESK
-          cat > AppDir/AppRun << 'APPRUN'
-          #!/bin/sh
-          HERE="$(dirname "$(readlink -f "$0")")"
-          exec "$HERE/usr/bin/IT-TEAM-AI" "$@"
-          APPRUN
+          printf '%s\n' '[Desktop Entry]' 'Name=IT TEAM AI' 'Exec=IT-TEAM-AI' 'Icon=IT-TEAM-AI' 'Type=Application' 'Categories=Education;' > AppDir/IT-TEAM-AI.desktop
+          printf '%s\n' '#!/bin/sh' 'HERE="$(dirname "$(readlink -f "$0")")"' 'exec "$HERE/usr/bin/IT-TEAM-AI" "$@"' > AppDir/AppRun
           chmod +x AppDir/AppRun
-          wget -O appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          wget -O appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool
           ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir IT-TEAM-AI-x86_64.AppImage
+      - name: Smoke test
+        run: |
+          rc=0
+          xvfb-run -a timeout 20 ./IT-TEAM-AI-x86_64.AppImage --appimage-extract-and-run || rc=$?
+          echo "EXIT=$rc"
+          test "$rc" -eq 124
+      - name: Paketle
+        run: |
+          cp kurulum/linux/*.sh kurulum/Modelfile .
+          chmod +x *.sh IT-TEAM-AI-x86_64.AppImage
+          tar -czf IT-TEAM-AI-linux.tar.gz IT-TEAM-AI-x86_64.AppImage kur.sh baslat.sh Modelfile
       - uses: actions/upload-artifact@v4
         with:
           name: linux-appimage
-          path: IT-TEAM-AI-x86_64.AppImage
+          path: IT-TEAM-AI-linux.tar.gz
           if-no-files-found: error
 
   windows-exe:
@@ -65,11 +60,22 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install "pyinstaller==5.13.2" requests
-      - name: Build EXE (Win7-11)
+      - name: Build EXE
+        run: pyinstaller --noconfirm IT-TEAM-AI.spec
+      - name: Smoke test
+        shell: pwsh
         run: |
-          pyinstaller --noconfirm IT-TEAM-AI.spec
+          Start-Process dist/IT-TEAM-AI.exe
+          Start-Sleep 20
+          $p = Get-Process IT-TEAM-AI -ErrorAction SilentlyContinue
+          if (-not $p) { throw "Uygulama kapandi" }
+          if ($p.MainWindowTitle -match "exception|Failed") { throw "Hata penceresi acildi" }
+          $p | Stop-Process -Force
+      - name: Kurucu dosyalari
+        shell: pwsh
+        run: Copy-Item kurulum/windows/*,kurulum/Modelfile dist/
       - uses: actions/upload-artifact@v4
         with:
           name: windows-exe
-          path: dist/IT-TEAM-AI.exe
+          path: dist/
           if-no-files-found: error

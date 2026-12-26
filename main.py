@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """IT TEAM AI — Giriş noktası"""
+from __future__ import annotations
 import argparse, json, sys
 from pathlib import Path
 

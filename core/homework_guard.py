@@ -1,4 +1,5 @@
 """IT TEAM AI - Ödev reddi + ipucu motoru"""
+from __future__ import annotations
 import re
 from .input_normalizer import normalize_for_filter
 

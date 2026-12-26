@@ -1,4 +1,5 @@
 """IT TEAM AI — Sorumluluk modülü (görev, puan, seviye, seri)"""
+from __future__ import annotations
 import json
 from datetime import date, datetime, timedelta
 from pathlib import Path

@@ -1,4 +1,5 @@
 """IT TEAM AI — Ders programı modülü (haftalık plan, Pomodoro)"""
+from __future__ import annotations
 import json
 from datetime import date, timedelta
 from pathlib import Path

@@ -1,4 +1,5 @@
 """IT TEAM AI - Sohbet gecmisi (rol bazli)"""
+from __future__ import annotations
 import json, uuid
 from datetime import datetime
 from pathlib import Path

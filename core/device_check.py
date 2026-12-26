@@ -1,4 +1,5 @@
 """IT TEAM AI — Cihaz kontrolü (webcam, mikrofon var mı?)"""
+from __future__ import annotations
 import os, subprocess, shutil
 
 def has_webcam() -> bool:

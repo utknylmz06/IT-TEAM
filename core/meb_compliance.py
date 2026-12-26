@@ -1,4 +1,5 @@
 """IT TEAM AI — MEB uyumluluk katmanı (yaş uygunluk, müfredat)"""
+from __future__ import annotations
 import re
 from datetime import date
 

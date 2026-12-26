@@ -1,4 +1,5 @@
 """IT TEAM AI - Ana pencere (giris + sadece Sohbet + cikis)"""
+from __future__ import annotations
 import tkinter as tk
 from tkinter import messagebox
 from core.engine import YoldasEngine

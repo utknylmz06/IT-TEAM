@@ -1,4 +1,5 @@
 """IT TEAM AI - Sıkı güvenlik filtresi"""
+from __future__ import annotations
 import re
 from .input_normalizer import normalize_for_filter, is_obfuscated
 

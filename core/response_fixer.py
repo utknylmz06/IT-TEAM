@@ -1,4 +1,5 @@
 """IT TEAM AI - Cevap düzeltici (Türkçe karakter + kimlik + İngilizce)"""
+from __future__ import annotations
 import re
 
 ENGLISH_MARKERS = [

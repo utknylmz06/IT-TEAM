@@ -1,4 +1,5 @@
 """IT TEAM AI - Sistem promptlari"""
+from __future__ import annotations
 
 CHILD_SYSTEM = """Sen IT TEAM AI'sin. 8-14 yasindaki cocuklara yardim eden bir ogretmensin.
 

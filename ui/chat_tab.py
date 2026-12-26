@@ -1,4 +1,5 @@
 """IT TEAM AI - Sohbet sekmesi (streaming + sade + basma animasyonu)"""
+from __future__ import annotations
 import threading
 import tkinter as tk
 from tkinter import ttk, messagebox

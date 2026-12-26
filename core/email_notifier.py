@@ -1,4 +1,5 @@
 """IT TEAM AI — Ebeveyn e-posta bildirimi (günlük rapor)"""
+from __future__ import annotations
 import json, os, smtplib, threading, time
 from datetime import datetime, date
 from email.mime.text import MIMEText

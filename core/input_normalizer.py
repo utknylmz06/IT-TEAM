@@ -1,4 +1,5 @@
 """IT TEAM AI - Girdi normalizasyonu (anti-bypass)"""
+from __future__ import annotations
 import re
 import unicodedata
 

@@ -1,4 +1,5 @@
 """IT TEAM AI - Ana motor (siki guvenlik + odev reddi + MEB + streaming + think buffer)"""
+from __future__ import annotations
 import re
 import requests
 from .prompts import build_system_prompt

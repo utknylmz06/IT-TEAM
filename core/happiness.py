@@ -1,4 +1,5 @@
 """IT TEAM AI — Mutluluk modülü (şaka, bilmece, rozet, moral)"""
+from __future__ import annotations
 import json, random
 from datetime import date
 from pathlib import Path

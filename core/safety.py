@@ -1,4 +1,5 @@
 """IT TEAM AI — Güvenlik katmanı"""
+from __future__ import annotations
 
 import re
 

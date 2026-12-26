@@ -1,4 +1,5 @@
 """IT TEAM AI - Ebeveyn sifresi"""
+from __future__ import annotations
 import hashlib, hmac, json, secrets
 from pathlib import Path
 

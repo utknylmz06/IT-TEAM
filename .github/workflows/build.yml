@@ -83,7 +83,15 @@ jobs:
           Start-Sleep 20
           $p = Get-Process IT-TEAM-AI -ErrorAction SilentlyContinue
           if (-not $p) { throw "Uygulama kapandi" }
-          if ($p.MainWindowTitle -match "exception|Failed") { throw "Hata penceresi acildi" }
+          if ($p.MainWindowTitle -match "exception|Failed") {
+            (Get-Content IT-TEAM-AI.spec -Raw) -replace 'console=False','console=True' -replace "name='IT-TEAM-AI'","name='debug'" | Set-Content debug.spec
+            pyinstaller --noconfirm debug.spec
+            Start-Process dist/debug.exe -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+            Start-Sleep 20
+            Get-Content out.txt, err.txt
+            Stop-Process -Name debug, IT-TEAM-AI -Force -ErrorAction SilentlyContinue
+            throw "Hata penceresi acildi"
+          }
           $p | Stop-Process -Force
       - if: always()
         uses: actions/upload-artifact@v4

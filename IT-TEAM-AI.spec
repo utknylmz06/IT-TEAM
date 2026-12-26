@@ -1,22 +1,22 @@
 # -*- mode: python ; coding: utf-8 -*-
+import sys, os
+from PyInstaller.utils.hooks import collect_submodules
+
+sys.path.insert(0, os.path.abspath('.'))
+
+hidden_imports = collect_submodules('ui') + collect_submodules('core')
 
 a = Analysis(
     ['main.py'],
     pathex=['.'],
     binaries=[],
-    datas=[('config.json', '.'), 
-        ('ui', 'ui'),
+    datas=[('config.json', '.'), ('assets/icon.png', 'assets')],
+    hiddenimports=hidden_imports,
+    excludes=[
+        'torch', 'tensorflow', 'numpy', 'cv2', 'PIL', 'pytesseract',
+        'speech_recognition', 'pyttsx3', 'llama_cpp', 'transformers',
+        'datasets', 'sentence_transformers', 'chromadb'
     ],
-    hiddenimports=[
-        'ui',
-        'ui.app',
-        'ui.chat_tab',
-    ],
-    hookspath=[],
-    hooksconfig={},
-    runtime_hooks=[],
-    excludes=[],
-    noarchive=False,
 )
 
 pyz = PYZ(a.pure)
@@ -28,16 +28,6 @@ exe = EXE(
     a.datas,
     [],
     name='IT-TEAM-AI',
-    debug=False,
-    bootloader_ignore_signals=False,
-    strip=False,
-    upx=True,
-    upx_exclude=[],
-    runtime_tmpdir=None,
     console=False,
-    disable_windowed_traceback=False,
-    argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
+    icon='assets/icon.ico',
 )

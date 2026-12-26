@@ -10,17 +10,17 @@ permissions:
 
 jobs:
   linux-appimage:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
+    container: debian:bookworm
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Install deps
+      - name: System deps
         run: |
-          pip install pyinstaller requests
-          sudo apt-get update
-          sudo apt-get install -y libfuse2
+          apt-get update
+          apt-get install -y git ca-certificates wget file binutils fontconfig fonts-dejavu-core python3 python3-venv python3-tk xvfb xauth
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install pyinstaller requests
+          echo /tmp/venv/bin >> "$GITHUB_PATH"
+      - uses: actions/checkout@v4
       - name: Build binary
         run: |
           pyinstaller --noconfirm IT-TEAM-AI.spec
@@ -49,6 +49,12 @@ jobs:
           wget -O appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
           chmod +x appimagetool
           ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir IT-TEAM-AI-x86_64.AppImage
+      - name: Smoke test
+        run: |
+          rc=0
+          xvfb-run -a timeout 15 ./IT-TEAM-AI-x86_64.AppImage --appimage-extract-and-run || rc=$?
+          echo "EXIT=$rc"
+          test "$rc" -eq 124
       - uses: actions/upload-artifact@v4
         with:
           name: linux-appimage

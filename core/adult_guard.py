@@ -21,3 +21,27 @@ def _normalize(text):
 
 def is_adult(text):
     return bool(PATTERN.search(_normalize(text or "")))
+
+
+# Kufur: i ve ı ayri tutulur, "sıkıldım" engellenmesin
+SWEARS = re.compile(
+    r"\b(sik(me|mek|eyim|erim|iyim|tir\w*|ik|iş|is|ti|tim|sin)?"
+    r"|amk|aq|amina\w*|amcik\w*|amcık\w*|orospu\w*|oç|piç\w*|pic"
+    r"|yar+a[kğ]\w*|(göt|got)(ü|u|ün|un|üne|une|veren|lek)?"
+    r"|yavşak\w*|yavsak\w*|pezevenk\w*|ibne\w*|gavat\w*|kahpe\w*|kaltak\w*)\b")
+
+def _swear(text):
+    t = text.replace("İ", "i").replace("I", "ı").lower()
+    t = t.translate(str.maketrans("013457@$", "oieastas"))
+    t = re.sub(r"\b(?:[^\W\d_][ .\-_*]+){2,}[^\W\d_]\b",
+               lambda m: re.sub(r"[ .\-_*]", "", m.group()), t)
+    t = re.sub(r"([^\W\d_])\1{2,}", r"\1", t)
+    return bool(SWEARS.search(t))
+
+_sexual = is_adult
+
+def is_adult(text):
+    return _sexual(text) or _swear(text or "")
+
+ADULT_REPLY = ("Bunu konuşamam. Kibar bir dille başka bir şey sorabilirsin. "
+               "Biri seni rahatsız ediyorsa güvendiğin bir yetişkine söyle. 💙")

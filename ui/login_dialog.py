@@ -3,6 +3,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import messagebox
 from core import auth
+from ui.animate import fade_in
 
 BG, PANEL, ACCENT = "#0f172a", "#1e293b", "#38bdf8"
 
@@ -14,6 +15,7 @@ class LoginDialog(tk.Toplevel):
         self.geometry("420x480")
         self.configure(bg=BG)
         self._roles()
+        fade_in(self)
         self.wait_visibility()
         self.grab_set()
 
@@ -24,7 +26,7 @@ class LoginDialog(tk.Toplevel):
                  font=("Segoe UI", 16, "bold")).pack(pady=20)
 
     def _button(self, text, command):
-        tk.Button(self, text=text, command=command, bg=PANEL, fg="white",
+        tk.Button(self, text=text, command=command, bg=PANEL, fg="black" if self.tk.call("tk", "windowingsystem") == "aqua" else "white",
                   font=("Segoe UI", 12), pady=6).pack(fill="x", padx=40, pady=5)
 
     def _entry(self, label):

@@ -7,6 +7,7 @@ from core.user_profile import UserProfile
 from core.email_notifier import EmailNotifier
 from ui.login_dialog import LoginDialog
 from ui.chat_tab import ChatTab
+from ui.animate import fade_in, AccentBar
 
 
 class YoldasApp(tk.Tk):
@@ -36,6 +37,7 @@ class YoldasApp(tk.Tk):
         if not self._do_login_and_build():
             return
         self.deiconify()
+        fade_in(self)
         self.lift()
         self.focus_force()
 
@@ -86,6 +88,7 @@ class YoldasApp(tk.Tk):
     def _build_ui(self):
         h = tk.Frame(self, bg="#1e293b", pady=8)
         h.pack(fill="x")
+        AccentBar(self).pack(fill="x")
 
         if self.role == "parent":
             title = "IT TEAM AI - Ebeveyn"
@@ -97,7 +100,7 @@ class YoldasApp(tk.Tk):
                  font=("Segoe UI", 16, "bold")).pack(side="left", padx=15)
 
         tk.Button(h, text="Cikis", command=self._logout,
-                  bg="#dc2626", fg="white",
+                  bg="#dc2626", fg="black" if self.tk.call("tk", "windowingsystem") == "aqua" else "white",
                   font=("Segoe UI", 10, "bold"),
                   relief="flat", padx=15, pady=4,
                   cursor="hand2").pack(side="right", padx=15)

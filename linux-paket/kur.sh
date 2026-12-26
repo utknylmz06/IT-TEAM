@@ -1,25 +1,19 @@
 #!/usr/bin/env bash
-# IT TEAM AI - Linux Kurulum Yardimcisi
-# Bu dosyaya cift tiklayip "Calistir" deyin. Terminale komut yazmaniz gerekmez.
+# IT TEAM AI - Linux kurulum yardimcisi
+# Masaustune ve menuye IT TEAM AI kisayolunu ekler.
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 APP="$DIR/IT-TEAM-AI-x86_64.AppImage"
+RUNNER="$DIR/baslat.sh"
 ICON="$DIR/icon.png"
 
-if [ ! -f "$APP" ]; then
-    echo "HATA: IT-TEAM-AI-x86_64.AppImage bulunamadi."
-    echo "Bu scripti AppImage ile ayni klasorde calistirin."
+if [ ! -f "$APP" ] || [ ! -f "$RUNNER" ] || [ ! -f "$ICON" ]; then
+    echo "HATA: Gerekli dosyalar eksik. IT-TEAM-AI-x86_64.AppImage, baslat.sh ve icon.png ayni klasorde olmali."
     read -p "Kapatmak icin Enter'a basin..." _
     exit 1
 fi
 
-if [ ! -f "$ICON" ]; then
-    echo "HATA: icon.png bulunamadi."
-    read -p "Kapatmak icin Enter'a basin..." _
-    exit 1
-fi
-
-chmod +x "$APP"
+chmod +x "$APP" "$RUNNER"
 
 ICONS_DIR="$HOME/.local/share/icons"
 APPS_DIR="$HOME/.local/share/applications"
@@ -31,7 +25,7 @@ cat > "$APPS_DIR/IT-TEAM-AI.desktop" << DESK
 [Desktop Entry]
 Name=IT TEAM AI
 Comment=MEB uyumlu ogrenme asistani
-Exec="$APP"
+Exec="$RUNNER"
 Icon=$ICONS_DIR/IT-TEAM-AI.png
 Terminal=false
 Type=Application
@@ -51,6 +45,5 @@ fi
 update-desktop-database "$APPS_DIR" 2>/dev/null || true
 
 echo "IT TEAM AI kuruldu."
-echo "Uygulama menusunde ve masaustunde IT TEAM AI simgesini bulabilirsiniz."
-echo "Not: Uygulamanin calismasi icin Ollama ve itteam-q4 modeli kurulu olmalidir."
+echo "Uygulama menusunde ve masaustunde IT TEAM AI simgesi olusturuldu."
 read -p "Kapatmak icin Enter'a basin..." _

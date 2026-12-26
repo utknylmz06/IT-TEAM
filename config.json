@@ -34,7 +34,7 @@
     "host": "smtp.gmail.com",
     "port": 587,
     "user": "utknylmz06@gmail.com",
-    "password": "rnym pnoy mwwk lsqe",
+    "password": "",
     "use_tls": true,
     "parent_email": ""
   }

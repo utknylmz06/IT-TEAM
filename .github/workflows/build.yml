@@ -85,7 +85,8 @@ jobs:
           if (-not $p) { throw "Uygulama kapandi" }
           if ($p.MainWindowTitle -match "exception|Failed") { throw "Hata penceresi acildi" }
           $p | Stop-Process -Force
-      - uses: actions/upload-artifact@v4
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: windows-exe
           path: dist/IT-TEAM-AI.exe

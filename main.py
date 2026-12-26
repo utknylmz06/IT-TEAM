@@ -3,6 +3,13 @@
 import argparse, json, sys
 from pathlib import Path
 
+# Paketli surumde kayitlar hep ayni klasorde kalsin
+if getattr(sys, "frozen", False):
+    import os
+    home = Path.home() / ".itteam"
+    home.mkdir(exist_ok=True)
+    os.chdir(home)
+
 def resolve_config_path(cfg_arg: str) -> Path:
     p = Path(cfg_arg)
     if p.is_absolute() and p.exists():

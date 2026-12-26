@@ -1,0 +1,17 @@
+IT TEAM AI - Linux Kurulum
+
+Klasordeki dosyalar:
+  - IT-TEAM-AI-x86_64.AppImage
+  - icon.png
+  - kur.sh
+  - OKUBENI.txt
+
+Kurulum:
+  1. IT-TEAM-AI-x86_64.AppImage, icon.png ve kur.sh dosyalarini
+     ayni klasorde tutun.
+  2. kur.sh dosyasina cift tiklayin ve "Calistir" deyin.
+  3. Uygulama menusunde ve masaustunde "IT TEAM AI" kisayolu olusur.
+
+Onemli:
+  Uygulamanin cevap verebilmesi icin Ollama kurulu ve itteam-q4 modeli
+  yuklu olmalidir.

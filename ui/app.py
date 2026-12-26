@@ -32,7 +32,8 @@ class YoldasApp(tk.Tk):
         except Exception:
             pass
 
-        self._do_login_and_build()
+        if not self._do_login_and_build():
+            return
         self.deiconify()
         self.lift()
         self.focus_force()
@@ -69,7 +70,7 @@ class YoldasApp(tk.Tk):
         result = login.result
         if not result:
             self.destroy()
-            return
+            return False
         self.role, self.parent_email = result
 
         if self.role == "parent" and self.parent_email:
@@ -79,6 +80,7 @@ class YoldasApp(tk.Tk):
                 pass
 
         self._build_ui()
+        return True
 
     def _build_ui(self):
         h = tk.Frame(self, bg="#1e293b", pady=8)

@@ -55,10 +55,12 @@ jobs:
           xvfb-run -a timeout 15 ./IT-TEAM-AI-x86_64.AppImage --appimage-extract-and-run || rc=$?
           echo "EXIT=$rc"
           test "$rc" -eq 124
+      - name: Pack tar.gz
+        run: tar -czf IT-TEAM-AI-linux.tar.gz IT-TEAM-AI-x86_64.AppImage
       - uses: actions/upload-artifact@v4
         with:
           name: linux-appimage
-          path: IT-TEAM-AI-x86_64.AppImage
+          path: IT-TEAM-AI-linux.tar.gz
 
   windows-exe:
     runs-on: windows-2022
@@ -74,6 +76,15 @@ jobs:
       - name: Build EXE (Win7-11)
         run: |
           pyinstaller --noconfirm IT-TEAM-AI.spec
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          Start-Process dist/IT-TEAM-AI.exe
+          Start-Sleep 20
+          $p = Get-Process IT-TEAM-AI -ErrorAction SilentlyContinue
+          if (-not $p) { throw "Uygulama kapandi" }
+          if ($p.MainWindowTitle -match "exception|Failed") { throw "Hata penceresi acildi" }
+          $p | Stop-Process -Force
       - uses: actions/upload-artifact@v4
         with:
           name: windows-exe

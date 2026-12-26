@@ -9,6 +9,7 @@ from .meb_compliance import get_daily_tip, format_meb_signature
 from .injection_guard import (detect_injection, detect_prompt_leak,
     INJECTION_RESPONSE, sanitize_user_input, sanitize_model_output)
 from .response_fixer import fix_response
+from .adult_guard import is_adult, ADULT_REPLY
 
 
 class YoldasEngine:
@@ -121,6 +122,10 @@ class YoldasEngine:
         return out["choices"][0]["message"]["content"]
 
     def reply(self, user_text: str, stream: bool = False, on_token=None) -> str:
+        if self.mode == "child":
+            stream, on_token = False, None
+            if is_adult(user_text):
+                return ADULT_REPLY
         if detect_injection(user_text):
             return INJECTION_RESPONSE
         user_text = sanitize_user_input(user_text)
@@ -165,12 +170,16 @@ class YoldasEngine:
         max_chars = 1300  # ~300-350 token
         if len(answer) > max_chars:
             cut = answer[:max_chars]
+            last_punct = max(cut.rfind(c) for c in ".!?")
             if last_punct > 200:
                 answer = cut[:last_punct + 1]
             else:
                 answer = cut + "..."
         # Cevap nokta/unlem/soru ile bitmiyorsa tamamla
             answer = answer.rstrip() + "."
+
+        if self.mode == "child" and is_adult(answer):
+            return ADULT_REPLY
 
         if self.mode == "child" and len(answer) > 50:
             answer = answer + format_meb_signature()
